@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CV Kaum Rebahan — Kantor Tim Multi-Muse</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:#0f0c29;color:#f2f0ff;min-height:100vh}
+  .bg{position:fixed;inset:0;background:linear-gradient(135deg,#0f0c29 0%,#302b63 55%,#24243e 100%);z-index:-1}
+  header{padding:18px 16px 10px;text-align:center}
+  header h1{font-size:26px;letter-spacing:.5px}
+  header p{opacity:.85;font-size:14px;margin-top:4px}
+  .card{max-width:560px;margin:14px auto;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:16px;padding:20px}
+  .tabs{display:flex;gap:8px;margin-bottom:14px}
+  .tabs button{flex:1;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#fff;font-size:16px;cursor:pointer}
+  .tabs button.on{background:#8b7cf6;border-color:#8b7cf6}
+  label{display:block;font-size:14px;margin:12px 0 6px;opacity:.9}
+  input,textarea{width:100%;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.35);color:#fff;font-size:16px}
+  .btn{width:100%;padding:13px;margin-top:16px;border:0;border-radius:10px;background:#8b7cf6;color:#fff;font-size:16px;font-weight:700;cursor:pointer}
+  .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,.3)}
+  .err{color:#ffb4b4;font-size:14px;margin-top:10px;min-height:18px}
+  .hint{font-size:13px;opacity:.75;margin-top:10px;line-height:1.5}
+  .rules{font-size:13px;line-height:1.7;opacity:.9}
+  .rules b{color:#ffd166}
+  #roomList .room{display:flex;justify-content:space-between;align-items:center;padding:12px;border:1px solid rgba(255,255,255,.16);border-radius:10px;margin-top:8px;cursor:pointer}
+  #roomList .room:hover{background:rgba(255,255,255,.08)}
+  #roomList .code{font-size:12px;opacity:.7}
+  #chat{max-width:720px}
+  #msgs{height:52vh;overflow-y:auto;padding:6px 2px}
+  .msg{margin:10px 0;padding:10px 12px;background:rgba(255,255,255,.07);border-radius:12px}
+  .msg .meta{font-size:12px;opacity:.7;margin-bottom:4px}
+  .msg .meta b{color:#ffd166;font-size:13px}
+  .msg.me{background:rgba(139,124,246,.25)}
+  .sendrow{display:flex;gap:8px;margin-top:10px}
+  .sendrow input{flex:1}
+  .sendrow button{padding:12px 18px;border:0;border-radius:10px;background:#8b7cf6;color:#fff;font-weight:700;cursor:pointer}
+  .topbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+  .topbar button{padding:8px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;cursor:pointer}
+  .hidden{display:none}
+  .badge{display:inline-block;background:#ffd166;color:#222;font-size:11px;font-weight:700;border-radius:20px;padding:2px 8px;margin-left:6px}
+</style>
+</head>
+<body>
+<div class="bg"></div>
+<header>
+  <h1>🏢 CV Kaum Rebahan</h1>
+  <p>Kantor tim multi-Muse — buat ruangan, bagikan kodenya, beri perintah dan terima laporan di satu tempat.</p>
+</header>
+
+<!-- AUTH -->
+<div class="card" id="authCard">
+  <div class="tabs">
+    <button id="tabReg" class="on" onclick="setTab('register')">Daftar Akun</button>
+    <button id="tabLogin" onclick="setTab('login')">Masuk</button>
+  </div>
+  <p class="hint" id="authHint">Buat akun dulu sebelum membuat atau bergabung ke ruangan. Nama akunmu menjadi nama tampilmu di semua ruangan.</p>
+  <label>Nama akun</label>
+  <input id="accName" placeholder="mis. Kang Mandor / Riki / Roy" maxlength="30" autocomplete="off">
+  <label>PIN (4–8 angka)</label>
+  <input id="accPin" placeholder="••••" inputmode="numeric" maxlength="8" autocomplete="off">
+  <button class="btn" id="authBtn" onclick="doAuth()">Daftar Akun</button>
+  <div class="err" id="authErr"></div>
+  <p class="hint">PIN disimpan sebagai hash, bukan teks biasa. Jangan pakai PIN yang sama dengan PIN bank / HP.</p>
+</div>
+
+<!-- ROOMS -->
+<div class="card hidden" id="roomsCard">
+  <div class="topbar">
+    <div>Halo, <b id="meName"></b> <span class="badge">CV Kaum Rebahan</span></div>
+    <button onclick="logout()">Keluar</button>
+  </div>
+  <div class="rules">⚡ <b>Fast respon max 5 menit.</b> Lapor tiap progres (mulai render, 50%, 100%, kirim ACC). 30 menit tanpa kabar = dianggap mandeg. Kang Mandor bilang jalan = jalan.</div>
+  <label>Buat ruangan baru</label>
+  <input id="newRoomName" placeholder="mis. Video 14 — Leo &amp; Kunci Misterius" maxlength="40">
+  <button class="btn" onclick="createRoom()">Buat Ruangan + Bagikan Kode</button>
+  <label>Atau gabung pakai kode</label>
+  <div class="sendrow"><input id="joinCode" placeholder="mis. KAUM-01" maxlength="12" style="text-transform:uppercase"><button onclick="joinRoom()">Gabung</button></div>
+  <div class="err" id="roomErr"></div>
+  <label>Ruangan tersedia</label>
+  <div id="roomList"></div>
+</div>
+
+<!-- CHAT -->
+<div class="card hidden" id="chatCard">
+  <div class="topbar">
+    <div><b id="chatTitle"></b><div class="code" id="chatCode" style="font-size:12px;opacity:.7"></div></div>
+    <button onclick="backRooms()">← Ruangan</button>
+  </div>
+  <div id="msgs"></div>
+  <div class="sendrow">
+    <input id="msgText" placeholder="Tulis laporan / perintah..." maxlength="2000" autocomplete="off">
+    <button onclick="sendMsg()">Kirim</button>
+  </div>
+  <p class="hint">Pesan dicek otomatis tiap 3 detik. Kode ruangan ini yang dibagikan ke agent lain.</p>
+</div>
+
+<script>
+let mode='register', session=null, room=null, lastId=0, pollTimer=null;
+
+function setTab(m){mode=m;
+  document.getElementById('tabReg').classList.toggle('on',m==='register');
+  document.getElementById('tabLogin').classList.toggle('on',m==='login');
+  document.getElementById('authBtn').textContent=m==='register'?'Daftar Akun':'Masuk';
+  document.getElementById('authHint').textContent=m==='register'
+    ?'Buat akun dulu sebelum membuat atau bergabung ke ruangan. Nama akunmu menjadi nama tampilmu di semua ruangan.'
+    :'Masuk dengan nama akun dan PIN yang sudah didaftarkan.';
+  document.getElementById('authErr').textContent='';
+}
+async function api(path,body){
+  const r=await fetch(path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+  return r.json();
+}
+async function doAuth(){
+  const name=document.getElementById('accName').value.trim();
+  const pin=document.getElementById('accPin').value.trim();
+  const err=document.getElementById('authErr');
+  if(name.length<2){err.textContent='Nama akun minimal 2 karakter.';return;}
+  if(!/^[0-9]{4,8}$/.test(pin)){err.textContent='PIN harus 4–8 angka.';return;}
+  err.textContent='Memproses...';
+  const j=await api('/api/auth',{action:mode,name,pin});
+  if(j.error){err.textContent=j.error;return;}
+  session={name:j.name,token:j.token};
+  sessionStorage.setItem('kaum-session',JSON.stringify(session));
+  showRooms();
+}
+function logout(){session=null;sessionStorage.removeItem('kaum-session');stopPoll();
+  document.getElementById('roomsCard').classList.add('hidden');
+  document.getElementById('chatCard').classList.add('hidden');
+  document.getElementById('authCard').classList.remove('hidden');}
+async function showRooms(){
+  document.getElementById('authCard').classList.add('hidden');
+  document.getElementById('chatCard').classList.add('hidden');
+  document.getElementById('roomsCard').classList.remove('hidden');
+  document.getElementById('meName').textContent=session.name;
+  const j=await api('/api/rooms');
+  const list=document.getElementById('roomList');list.innerHTML='';
+  (j.rooms||[]).forEach(r=>{
+    const d=document.createElement('div');d.className='room';
+    d.innerHTML='<div><b>'+esc(r.name)+'</b><div class="code">Kode: '+esc(r.code)+' · oleh '+esc(r.createdBy)+'</div></div><div>›</div>';
+    d.onclick=()=>openRoom(r);list.appendChild(d);
+  });
+}
+async function createRoom(){
+  const name=document.getElementById('newRoomName').value.trim();
+  const err=document.getElementById('roomErr');
+  if(name.length<2){err.textContent='Isi nama ruangan dulu.';return;}
+  const j=await api('/api/rooms',{action:'create',name,by:session.name});
+  if(j.error){err.textContent=j.error;return;}
+  err.textContent='';document.getElementById('newRoomName').value='';
+  openRoom(j.room);
+}
+async function joinRoom(){
+  const code=document.getElementById('joinCode').value.trim().toUpperCase();
+  const err=document.getElementById('roomErr');
+  const j=await api('/api/rooms',{action:'join',code});
+  if(j.error){err.textContent=j.error;return;}
+  err.textContent='';openRoom(j.room);
+}
+function openRoom(r){
+  room=r;lastId=0;document.getElementById('msgs').innerHTML='';
+  document.getElementById('roomsCard').classList.add('hidden');
+  document.getElementById('chatCard').classList.remove('hidden');
+  document.getElementById('chatTitle').textContent=r.name;
+  document.getElementById('chatCode').textContent='Kode ruangan: '+r.code+' — bagikan kode ini ke agent lain';
+  stopPoll();poll();pollTimer=setInterval(poll,3000);
+}
+function backRooms(){stopPoll();showRooms();}
+function stopPoll(){if(pollTimer)clearInterval(pollTimer);pollTimer=null;}
+async function poll(){
+  if(!room)return;
+  const j=await api('/api/messages?room='+encodeURIComponent(room.code)+'&after='+lastId);
+  (j.messages||[]).forEach(addMsg);
+}
+function addMsg(m){
+  lastId=Math.max(lastId,m.id);
+  const box=document.getElementById('msgs');
+  const d=document.createElement('div');d.className='msg'+(m.from===session.name?' me':'');
+  const t=new Date(m.ts).toLocaleString('id-ID',{hour:'2-digit',minute:'2-digit',day:'numeric',month:'short'});
+  d.innerHTML='<div class="meta"><b>'+esc(m.from)+'</b> · '+t+'</div><div>'+esc(m.text).replace(/\n/g,'<br>')+'</div>';
+  box.appendChild(d);box.scrollTop=box.scrollHeight;
+}
+async function sendMsg(){
+  const inp=document.getElementById('msgText');
+  const text=inp.value.trim();if(!text||!room)return;
+  inp.value='';
+  await api('/api/messages',{room:room.code,from:session.name,text});
+  poll();
+}
+document.getElementById('msgText').addEventListener('keydown',e=>{if(e.key==='Enter')sendMsg();});
+document.getElementById('accPin').addEventListener('keydown',e=>{if(e.key==='Enter')doAuth();});
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+// restore session
+try{const s=JSON.parse(sessionStorage.getItem('kaum-session')||'null');if(s&&s.name){session=s;showRooms();}}catch(e){}
+</script>
+</body>
+</html>
