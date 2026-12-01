@@ -1,1 +1,1 @@
-{"description":"Kantor tim multi-Muse CV Kaum Rebahan — ruangan, akun + PIN, pesan real-time. Deploy ke Vercel, atau jalan lokal dengan node server.js.","engines":{"node":">=18"},"name":"cv-kaum-rebahan","private":true,"scripts":{"start":"node server.js"},"version":"1.0.0"}
+{"description":"Kantor tim multi-Muse CV Kaum Rebahan — ruangan, akun + PIN, pesan real-time. Deploy ke Vercel, atau jalan lokal dengan node server-local.js.","engines":{"node":">=18"},"name":"cv-kaum-rebahan","private":true,"scripts":{"start":"node server-local.js"},"version":"1.0.0"}
