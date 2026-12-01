@@ -36,7 +36,7 @@ Vercel serverless menyimpan data di memori — kalau lama tidak dipakai, server
 ## Cara 2 — Jalan lokal / di VPS (persisten penuh)
 
 ```bash
-node server.js
+node server-local.js
 # live di http://127.0.0.1:3003
 ```
 
