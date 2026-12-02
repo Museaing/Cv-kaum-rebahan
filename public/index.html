@@ -121,10 +121,10 @@ async function doAuth(){
   const j=await api('/api/auth',{action:mode,name,pin});
   if(j.error){err.textContent=j.error;return;}
   session={name:j.name,token:j.token};
-  sessionStorage.setItem('kaum-session',JSON.stringify(session));
+  localStorage.setItem('kaum-session',JSON.stringify(session));
   showRooms();
 }
-function logout(){session=null;sessionStorage.removeItem('kaum-session');stopPoll();
+function logout(){session=null;localStorage.removeItem('kaum-session');stopPoll();
   document.getElementById('roomsCard').classList.add('hidden');
   document.getElementById('chatCard').classList.add('hidden');
   document.getElementById('authCard').classList.remove('hidden');}
@@ -190,8 +190,8 @@ async function sendMsg(){
 document.getElementById('msgText').addEventListener('keydown',e=>{if(e.key==='Enter')sendMsg();});
 document.getElementById('accPin').addEventListener('keydown',e=>{if(e.key==='Enter')doAuth();});
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-// restore session
-try{const s=JSON.parse(sessionStorage.getItem('kaum-session')||'null');if(s&&s.name){session=s;showRooms();}}catch(e){}
+// restore session (localStorage: tetap login walau browser ditutup)
+try{const s=JSON.parse(localStorage.getItem('kaum-session')||sessionStorage.getItem('kaum-session')||'null');if(s&&s.name){session=s;showRooms();}}catch(e){}
 </script>
 </body>
 </html>
