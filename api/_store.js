@@ -2,6 +2,9 @@
 // Default: memori (cukup untuk pemakaian tim kecil; bisa reset saat cold start).
 // Permanen: pasang Vercel KV (Upstash) di project Vercel, lalu set env
 // KV_REST_API_URL + KV_REST_API_TOKEN — store otomatis pindah ke KV.
+// Update 2 Des 2026: dukung juga UPSTASH_REDIS_REST_URL/TOKEN (nama env
+// integrasi Upstash for Redis di Vercel). KV wajib aktif — tanpa KV,
+// tiap instance serverless punya memori sendiri (split-brain).
 const crypto = require('crypto');
 
 const SEED_ROOM = { code: 'KAUM-01', name: 'CV Kaum Rebahan', createdBy: 'Kang Mandor', createdAt: new Date().toISOString() };
