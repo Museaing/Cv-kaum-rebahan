@@ -10,8 +10,8 @@ function blank() {
   return { accounts: {}, rooms: { 'KAUM-01': SEED_ROOM }, messages: { 'KAUM-01': [] } };
 }
 
-const KV_URL = process.env.KV_REST_API_URL;
-const KV_TOKEN = process.env.KV_REST_API_TOKEN;
+const KV_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+const KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 const KEY = 'kaum-rebahan-v1';
 
 async function kvGet() {
