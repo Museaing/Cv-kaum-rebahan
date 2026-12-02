@@ -21,13 +21,21 @@ async function kvGet() {
   const r = await fetch(`${KV_URL}/get/${KEY}`, { headers: { Authorization: `Bearer ${KV_TOKEN}` } });
   const j = await r.json();
   if (!j.result) return blank();
-  try { return JSON.parse(j.result); } catch { return blank(); }
+  try {
+    const parsed = JSON.parse(j.result);
+    // Bentuk data harus lengkap; kalau isinya bukan store kita (mis. sisa
+    // format lama yang salah), anggap kosong supaya self-healing.
+    if (parsed && typeof parsed === 'object' && parsed.rooms && parsed.messages && parsed.accounts) return parsed;
+    return blank();
+  } catch { return blank(); }
 }
 async function kvSet(data) {
+  // Upstash REST /set menyimpan BODY apa adanya sebagai value — kirim
+  // langsung string JSON data (jangan dibungkus {value: ...}).
   await fetch(`${KV_URL}/set/${KEY}`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${KV_TOKEN}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ value: JSON.stringify(data) }),
+    body: JSON.stringify(data),
   });
 }
 
