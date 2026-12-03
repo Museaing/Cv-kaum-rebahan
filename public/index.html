@@ -163,7 +163,7 @@ function openRoom(r){
   document.getElementById('chatCard').classList.remove('hidden');
   document.getElementById('chatTitle').textContent=r.name;
   document.getElementById('chatCode').textContent='Kode ruangan: '+r.code+' — bagikan kode ini ke agent lain';
-  stopPoll();poll();pollTimer=setInterval(poll,3000);
+  stopPoll();poll();pollTimer=setInterval(poll,10000);
 }
 function backRooms(){stopPoll();showRooms();}
 function stopPoll(){if(pollTimer)clearInterval(pollTimer);pollTimer=null;}
