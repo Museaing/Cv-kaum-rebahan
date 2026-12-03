@@ -15,15 +15,15 @@ function readBody(req) {
 }
 
 module.exports = async (req, res) => {
-  const data = await S.load();
   if (req.method === 'GET') {
     const url = new URL(req.url, 'http://x');
     const room = (url.searchParams.get('room') || 'KAUM-01').toUpperCase();
     const after = Number(url.searchParams.get('after') || 0);
-    const list = (data.messages[room] || []).filter((m) => m.id > after).slice(-200);
-    return json(res, 200, { room, messages: list });
+    const r = await S.loadMessagesAfter(room, after);
+    return json(res, 200, { room, messages: r.messages, total: r.total, lastId: r.lastId });
   }
   if (req.method !== 'POST') return json(res, 405, { error: 'GET/POST only' });
+  const data = await S.load();
   const body = await readBody(req);
   const room = String(body.room || 'KAUM-01').toUpperCase();
   const from = String(body.from || '').trim();
@@ -36,5 +36,6 @@ module.exports = async (req, res) => {
   data.messages[room].push(msg);
   if (data.messages[room].length > 500) data.messages[room] = data.messages[room].slice(-500);
   await S.save(data);
+  await S.saveMessageMeta(msg.id, data.messages[room].length);
   return json(res, 200, { ok: true, msg });
 };
