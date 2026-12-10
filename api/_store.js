@@ -5,6 +5,14 @@
 // Update 2 Des 2026: dukung juga UPSTASH_REDIS_REST_URL/TOKEN (nama env
 // integrasi Upstash for Redis di Vercel). KV wajib aktif — tanpa KV,
 // tiap instance serverless punya memori sendiri (split-brain).
+// Update 10 Des 2026 (diagnosis outage 8-10 Des 2026): tulis ke KV yang
+// gagal SEBELUMNYA DIAM-DIAM diabaikan — POST balik ok:true padahal pesan
+// tidak tersimpan, dan GET balik store kosong tanpa jejak. Sekarang:
+//  - kvGet/kvGetMeta mencatat status baca terakhir (found/missing/error/invalid)
+//  - kvSet/kvSetMeta/save mengembalikan boolean sukses; POST yang gagal
+//    menyimpan sekarang balik 500 (bukan ok:true palsu)
+//  - GET /api/messages menyertakan diag {mode,key,meta} supaya kegagalan
+//    store bisa dilihat dari luar tanpa akses dashboard Vercel/Upstash.
 const crypto = require('crypto');
 
 const SEED_ROOM = { code: 'KAUM-01', name: 'CV Kaum Rebahan', createdBy: 'Kang Mandor', createdAt: new Date().toISOString() };
@@ -17,26 +25,44 @@ const KV_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL
 const KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 const KEY = 'kaum-rebahan-v1';
 
+// Status baca terakhir, untuk diag di GET (hanya kata status + hitungan,
+// tidak membocorkan kredensial atau isi pesan).
+const lastStatus = { key: 'unknown', meta: 'unknown' };
+function diag() {
+  return { mode: (KV_URL && KV_TOKEN) ? 'kv' : 'memory', key: lastStatus.key, meta: lastStatus.meta };
+}
+
 async function kvGet() {
-  const r = await fetch(`${KV_URL}/get/${KEY}`, { headers: { Authorization: `Bearer ${KV_TOKEN}` } });
-  const j = await r.json();
-  if (!j.result) return blank();
+  let j;
+  try {
+    const r = await fetch(`${KV_URL}/get/${KEY}`, { headers: { Authorization: `Bearer ${KV_TOKEN}` } });
+    j = await r.json();
+  } catch { lastStatus.key = 'error'; return blank(); }
+  if (!j || j.error || !j.result) { lastStatus.key = j && j.error ? 'error' : 'missing'; return blank(); }
   try {
     const parsed = JSON.parse(j.result);
     // Bentuk data harus lengkap; kalau isinya bukan store kita (mis. sisa
     // format lama yang salah), anggap kosong supaya self-healing.
-    if (parsed && typeof parsed === 'object' && parsed.rooms && parsed.messages && parsed.accounts) return parsed;
+    if (parsed && typeof parsed === 'object' && parsed.rooms && parsed.messages && parsed.accounts) {
+      lastStatus.key = 'found';
+      return parsed;
+    }
+    lastStatus.key = 'invalid';
     return blank();
-  } catch { return blank(); }
+  } catch { lastStatus.key = 'invalid'; return blank(); }
 }
 async function kvSet(data) {
   // Upstash REST /set menyimpan BODY apa adanya sebagai value — kirim
   // langsung string JSON data (jangan dibungkus {value: ...}).
-  await fetch(`${KV_URL}/set/${KEY}`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${KV_TOKEN}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
+  try {
+    const r = await fetch(`${KV_URL}/set/${KEY}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${KV_TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    const j = await r.json().catch(() => ({}));
+    return r.ok && !j.error;
+  } catch { return false; }
 }
 
 // Meta ringan (beberapa puluh byte): penanda pesan terakhir per store.
@@ -50,20 +76,23 @@ async function kvGetMeta() {
   try {
     const r = await fetch(`${KV_URL}/get/${META_KEY}`, { headers: { Authorization: `Bearer ${KV_TOKEN}` } });
     const j = await r.json();
-    if (!j.result) return null;
+    if (!j || j.error || !j.result) { lastStatus.meta = j && j.error ? 'error' : 'missing'; return null; }
     const m = JSON.parse(j.result);
-    if (m && typeof m.lastId === 'number') return m;
+    if (m && typeof m.lastId === 'number') { lastStatus.meta = 'found'; return m; }
+    lastStatus.meta = 'invalid';
     return null;
-  } catch { return null; }
+  } catch { lastStatus.meta = 'error'; return null; }
 }
 async function kvSetMeta(meta) {
   try {
-    await fetch(`${KV_URL}/set/${META_KEY}`, {
+    const r = await fetch(`${KV_URL}/set/${META_KEY}`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${KV_TOKEN}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(meta),
     });
-  } catch { /* meta gagal = tidak fatal, GET berikutnya muat penuh sekali */ }
+    const j = await r.json().catch(() => ({}));
+    return r.ok && !j.error;
+  } catch { return false; }
 }
 
 // GET hemat bandwidth: kembalikan pesan baru saja (id > after).
@@ -84,7 +113,8 @@ async function loadMessagesAfter(room, after) {
   return { messages: all.filter((m) => m.id > after).slice(-200), total: all.length, lastId: all.length ? all[all.length - 1].id : 0 };
 }
 async function saveMessageMeta(lastId, count) {
-  if (KV_URL && KV_TOKEN) await kvSetMeta({ lastId, count, updatedAt: new Date().toISOString() });
+  if (KV_URL && KV_TOKEN) return kvSetMeta({ lastId, count, updatedAt: new Date().toISOString() });
+  return true;
 }
 
 async function load() {
@@ -93,8 +123,9 @@ async function load() {
   return globalThis.__kaumStore;
 }
 async function save(data) {
-  if (KV_URL && KV_TOKEN) { await kvSet(data); return; }
+  if (KV_URL && KV_TOKEN) return kvSet(data);
   globalThis.__kaumStore = data;
+  return true;
 }
 
 function pinHash(pin) {
@@ -114,4 +145,4 @@ function newCode() {
   return c;
 }
 
-module.exports = { load, save, pinHash, makeToken, validName, validPin, validCode, newCode, blank, loadMessagesAfter, saveMessageMeta };
+module.exports = { load, save, pinHash, makeToken, validName, validPin, validCode, newCode, blank, loadMessagesAfter, saveMessageMeta, diag };
