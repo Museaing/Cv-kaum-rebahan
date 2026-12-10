@@ -17,7 +17,7 @@ function readBody(req) {
 module.exports = async (req, res) => {
   const data = await S.load();
   if (req.method === 'GET') {
-    return json(res, 200, { rooms: Object.values(data.rooms) });
+    return json(res, 200, { rooms: Object.values(data.rooms), diag: S.diag() });
   }
   if (req.method !== 'POST') return json(res, 405, { error: 'GET/POST only' });
   const body = await readBody(req);
@@ -30,7 +30,8 @@ module.exports = async (req, res) => {
     const room = { code, name, createdBy: String(body.by || 'anon').slice(0, 30), createdAt: new Date().toISOString() };
     data.rooms[code] = room;
     data.messages[code] = [];
-    await S.save(data);
+    const saved = await S.save(data);
+    if (!saved) return json(res, 500, { error: 'Gagal menyimpan ruangan (store tidak bisa ditulis).' });
     return json(res, 200, { ok: true, room });
   }
   if (body.action === 'join') {
