@@ -25,11 +25,11 @@ const KV_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL
 const KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 const KEY = 'kaum-rebahan-v1';
 
-// Status baca terakhir, untuk diag di GET (hanya kata status + kode HTTP,
-// tidak membocorkan kredensial atau isi pesan).
-const lastStatus = { key: 'unknown', meta: 'unknown', keyHttp: 0, metaHttp: 0 };
+// Status baca terakhir, untuk diag di GET (hanya kata status + kode HTTP +
+// teks error Upstash yang dipotong — tidak membocorkan kredensial/isi pesan).
+const lastStatus = { key: 'unknown', meta: 'unknown', keyHttp: 0, metaHttp: 0, keyErr: '', metaErr: '' };
 function diag() {
-  return { mode: (KV_URL && KV_TOKEN) ? 'kv' : 'memory', key: lastStatus.key, meta: lastStatus.meta, keyHttp: lastStatus.keyHttp, metaHttp: lastStatus.metaHttp };
+  return { mode: (KV_URL && KV_TOKEN) ? 'kv' : 'memory', key: lastStatus.key, meta: lastStatus.meta, keyHttp: lastStatus.keyHttp, metaHttp: lastStatus.metaHttp, keyErr: lastStatus.keyErr, metaErr: lastStatus.metaErr };
 }
 
 async function kvGet() {
@@ -38,8 +38,12 @@ async function kvGet() {
     const r = await fetch(`${KV_URL}/get/${KEY}`, { headers: { Authorization: `Bearer ${KV_TOKEN}` } });
     lastStatus.keyHttp = r.status;
     j = await r.json();
-  } catch { lastStatus.key = 'error'; lastStatus.keyHttp = 0; return blank(); }
-  if (!j || j.error || !j.result) { lastStatus.key = j && j.error ? 'error' : 'missing'; return blank(); }
+  } catch { lastStatus.key = 'error'; lastStatus.keyHttp = 0; lastStatus.keyErr = 'fetch-failed'; return blank(); }
+  if (!j || j.error || !j.result) {
+    lastStatus.key = j && j.error ? 'error' : 'missing';
+    lastStatus.keyErr = j && j.error ? String(j.error).slice(0, 120) : '';
+    return blank();
+  }
   try {
     const parsed = JSON.parse(j.result);
     // Bentuk data harus lengkap; kalau isinya bukan store kita (mis. sisa
@@ -78,12 +82,16 @@ async function kvGetMeta() {
     const r = await fetch(`${KV_URL}/get/${META_KEY}`, { headers: { Authorization: `Bearer ${KV_TOKEN}` } });
     lastStatus.metaHttp = r.status;
     const j = await r.json();
-    if (!j || j.error || !j.result) { lastStatus.meta = j && j.error ? 'error' : 'missing'; return null; }
+    if (!j || j.error || !j.result) {
+      lastStatus.meta = j && j.error ? 'error' : 'missing';
+      lastStatus.metaErr = j && j.error ? String(j.error).slice(0, 120) : '';
+      return null;
+    }
     const m = JSON.parse(j.result);
     if (m && typeof m.lastId === 'number') { lastStatus.meta = 'found'; return m; }
     lastStatus.meta = 'invalid';
     return null;
-  } catch { lastStatus.meta = 'error'; lastStatus.metaHttp = 0; return null; }
+  } catch { lastStatus.meta = 'error'; lastStatus.metaHttp = 0; lastStatus.metaErr = 'fetch-failed'; return null; }
 }
 async function kvSetMeta(meta) {
   try {
