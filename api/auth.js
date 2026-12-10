@@ -28,7 +28,8 @@ module.exports = async (req, res) => {
   if (body.action === 'register') {
     if (data.accounts[name]) return json(res, 409, { error: 'Nama sudah dipakai, pilih nama lain atau Masuk.' });
     data.accounts[name] = { pinHash: hash, createdAt: new Date().toISOString() };
-    await S.save(data);
+    const saved = await S.save(data);
+    if (!saved) return json(res, 500, { error: 'Gagal menyimpan akun (store tidak bisa ditulis).' });
     return json(res, 200, { ok: true, name, token: S.makeToken(name, pin) });
   }
   if (body.action === 'login') {
